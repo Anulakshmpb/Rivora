@@ -5,6 +5,7 @@ import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useToast } from '../../Toast/ToastContext';
 import ReviewModal from '../../Components/ReviewModal';
+import { getImageUrl } from '../../utils/getImageUrl';
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -391,23 +392,18 @@ export default function ProductDetails() {
         </section>
 
         {/* Similar Products Section */}
-        <section className="mt-40 space-y-16">
+        <section className="mt-20 space-y-12">
           <div className="flex flex-col items-start text-left space-y-4">
             <h2 className="text-3xl font-serif font-medium tracking-tight">Similar Products</h2>
             <div className="h-1 w-20 bg-slate-900 rounded-full" />
           </div>
 
-      {/* Product Reviews Section */}
-      <section className="border-t border-slate-100 md:pt-24 max-w-5xl mx-auto px-4">
-        <div className="text-center space-y-4 mb-20">
-          <h2 className="text-lg md:text-4xl font-serif font-medium tracking-tight">Customer Reviews</h2>
-          <div className="flex items-center justify-center gap-4">
-            <div className="flex gap-1">
-              {[1, 2, 3, 4, 5].map(star => (
-                <StarIcon key={star} className={`w-5 h-5 ${star <= Math.round(productReviews.reduce((acc, r) => acc + r.rating, 0) / (productReviews.length || 1)) ? 'text-yellow-400' : 'text-slate-200'}`} />
-              ))}
-            </div>
-          )}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {isLoading
+              ? [1, 2, 3, 4].map(i => <SkeletonCard key={i} />)
+              : similarProducts.map(p => <ProductCard key={p._id} product={p} />)
+            }
+          </div>
         </section>
 
       </div>

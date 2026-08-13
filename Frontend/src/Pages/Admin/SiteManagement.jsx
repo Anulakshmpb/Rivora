@@ -6,6 +6,8 @@ import axiosInstance from '../../api/axiosInstance';
 import { useToast } from '../../Toast/ToastContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import Joi from 'joi';
+import Loader from '../../Components/Loader';
+import { getImageUrl } from '../../utils/getImageUrl';
 
 const couponSchema = Joi.object({
     name: Joi.string().min(3).max(50).required().messages({
