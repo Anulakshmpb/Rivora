@@ -3,13 +3,7 @@ import axiosInstance from '../../api/axiosInstance';
 import { useToast } from '../../Toast/ToastContext';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import ReviewModal from './ReviewModal';
-import { useNotification } from '../../context/NotificationContext';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import Loader from '../../Components/Loader';
-import { getImageUrl } from '../../utils/getImageUrl';
-
+import ReviewModal from '../../Components/ReviewModal';
 const PackageIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7.5 4.27 9 5.15" /><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" /></svg>
 );
@@ -24,6 +18,8 @@ export default function Orders() {
     const [returnReason, setReturnReason] = useState('');
     const { showToast } = useToast();
     const navigate = useNavigate();
+    const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
+    // Modal State
     const [modalConfig, setModalConfig] = useState({
         isOpen: false,
         type: null,
@@ -201,7 +197,10 @@ export default function Orders() {
             }
         } catch (err) {
             console.error('Error fetching orders:', err);
-            showToast('Failed to load your orders', 'error');
+            try {
+                const res = await axiosInstance.get('/api/orders');
+                if (res.success) setOrders(res.data);
+            } catch (e) { }
         } finally {
             setIsLoading(false);
         }
@@ -251,8 +250,7 @@ export default function Orders() {
 
         try {
             const endpoint = type === 'cancel' ? `/api/orders/${orderId}/cancel` : `/api/orders/${orderId}/return`;
-            const payload = type === 'return' ? { reason: returnReason, productId } : { productId };
-            const res = await axiosInstance.post(endpoint, payload);
+            const res = await axiosInstance.post(endpoint);
 
             if (res.success) {
                 let successMessage = type === 'cancel' ? 'Item cancelled successfully' : 'Item returned successfully';
@@ -322,7 +320,7 @@ export default function Orders() {
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: idx * 0.1 }}
                                     key={order._id}
-                                    className="bg-white rounded-3xl sm:rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden group hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-700"
+                                    className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden group hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-700"
                                 >
                                     {/* Order Header */}
                                     <div className="p-4 sm:p-8 border-b border-slate-50 bg-slate-50/30 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
@@ -351,27 +349,13 @@ export default function Orders() {
                                     {/* Order Items */}
                                     <div className="p-4 sm:p-8 space-y-6">
                                         {order.items.map((item, i) => (
-                                            <div key={i} className="flex flex-col sm:flex-row gap-4 sm:gap-6 justify-between items-start sm:items-center py-4 border-b border-slate-50 last:border-b-0 w-full">
-                                                <div className="flex gap-4 items-center flex-1 w-full">
-                                                    <div className="w-20 h-24 bg-slate-50 rounded-xl overflow-hidden flex-shrink-0">
-                                                        <img
-                                                            src={item.product?.image?.[0] ? (item.product.image[0].startsWith('http') ? item.product.image[0] : getImageUrl(item.product.image[0])) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 4'%3E%3Crect width='3' height='4' fill='%23f1f5f9'/%3E%3C/svg%3E"}
-                                                            alt={item.product?.name}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            <h4 className="text-base font-serif font-medium truncate">{item.product?.name || 'Product'}</h4>
-                                                            {item.status && item.status !== 'Ordered' && (
-                                                                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${getStatusColor(item.status)}`}>
-                                                                    {item.status}
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                        <p className="text-xs text-slate-500 mt-1">Qty: {item.quantity} | Size: {item.size} | Color: {item.color}</p>
-                                                        <p className="text-sm font-bold text-slate-900 mt-2">${item.price || item.product?.price}</p>
-                                                    </div>
+                                            <div key={i} className="flex gap-6 items-center">
+                                                <div className="w-20 h-24 bg-slate-50 rounded-xl overflow-hidden flex-shrink-0">
+                                                    <img
+                                                        src={item.product?.image?.[0] ? (item.product.image[0].startsWith('http') ? item.product.image[0] : `http://localhost:5000${item.product.image[0]}`) : 'https://via.placeholder.com/200x300'}
+                                                        alt={item.product?.name}
+                                                        className="w-full h-full object-cover"
+                                                    />
                                                 </div>
                                                 <div className="flex gap-4 items-center self-end sm:self-auto mt-2 sm:mt-0">
                                                     {item.status === 'Delivered' && (
@@ -415,7 +399,31 @@ export default function Orders() {
                                             </div>
                                         ))}
                                     </div>
-                                    <div className="p-4 sm:p-8 bg-slate-50/20 border-t border-slate-50 flex justify-end">
+
+                                    {/* Order Actions */}
+                                    <div className="p-8 bg-slate-50/20 border-t border-slate-50 flex justify-end gap-4">
+                                        <button
+                                            onClick={() => setIsReviewModalOpen(true)}
+                                            className="px-8 py-4 bg-slate-900 text-white rounded-2xl text-[11px] font-black uppercase tracking-[0.2em] shadow-xl shadow-slate-200 hover:bg-black transition-all active:scale-95"
+                                        >
+                                            Write a Review
+                                        </button>
+                                        {['Processing', 'Pending'].includes(order.orderStatus) && (
+                                            <button
+                                                onClick={() => handleCancelOrder(order._id)}
+                                                className="px-6 py-3 rounded-xl text-[12px] font-black uppercase tracking-widest text-rose-500 border border-rose-100 hover:bg-rose-50 transition-all"
+                                            >
+                                                Cancel Order
+                                            </button>
+                                        )}
+                                        {order.orderStatus === 'Delivered' && (
+                                            <button
+                                                onClick={() => handleReturnOrder(order._id)}
+                                                className="px-6 py-3 rounded-xl text-[12px] font-black uppercase tracking-widest text-amber-600 border border-amber-100 hover:bg-amber-50 transition-all"
+                                            >
+                                                Return Items
+                                            </button>
+                                        )}
                                         <button
                                             onClick={() => handleViewDetails(order)}
                                             className="px-6 py-3 rounded-xl text-[12px] font-black uppercase tracking-widest bg-slate-900 text-white shadow-lg shadow-slate-900/20 hover:bg-black transition-all w-full sm:w-auto text-center"
@@ -461,18 +469,6 @@ export default function Orders() {
                                     {modalConfig.message}
                                 </p>
 
-                                {modalConfig.type === 'return' && (
-                                    <div className="mt-6">
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-500 block mb-2">Reason for Return</label>
-                                        <textarea
-                                            value={returnReason}
-                                            onChange={(e) => setReturnReason(e.target.value)}
-                                            placeholder="Please describe why you are returning these items..."
-                                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm font-medium focus:ring-2 focus:ring-amber-500/20 outline-none transition-all min-h-[120px] resize-none"
-                                        />
-                                    </div>
-                                )}
-
                                 <div className="mt-10 flex flex-col gap-3">
                                     <button
                                         onClick={executeAction}
@@ -516,23 +512,12 @@ export default function Orders() {
                                     <h3 className="text-2xl font-serif font-medium text-slate-900">Order Details</h3>
                                     <p className="text-[12px] font-black uppercase tracking-widest text-slate-500 mt-1">#{detailsModal.order._id.toUpperCase()}</p>
                                 </div>
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        onClick={() => downloadInvoice(detailsModal.order)}
-                                        className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-full text-xs font-black uppercase tracking-widest transition-all shadow-md active:scale-[0.98]"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                        </svg>
-                                        Invoice
-                                    </button>
-                                    <button
-                                        onClick={() => setDetailsModal({ isOpen: false, order: null })}
-                                        className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors shadow-sm"
-                                    >
-                                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                                    </button>
-                                </div>
+                                <button
+                                    onClick={() => setDetailsModal({ isOpen: false, order: null })}
+                                    className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors shadow-sm"
+                                >
+                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
                             </div>
 
                             {/* Modal Content */}
@@ -575,7 +560,7 @@ export default function Orders() {
                                             <div key={i} className="flex gap-4 items-center bg-slate-50/50 p-4 rounded-2xl border border-slate-50">
                                                 <div className="w-16 h-20 bg-white rounded-xl overflow-hidden flex-shrink-0 shadow-sm">
                                                     <img
-                                                        src={item.product?.image?.[0] ? (item.product.image[0].startsWith('http') ? item.product.image[0] : getImageUrl(item.product.image[0])) : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 4'%3E%3Crect width='3' height='4' fill='%23f1f5f9'/%3E%3C/svg%3E"}
+                                                        src={item.product?.image?.[0] ? (item.product.image[0].startsWith('http') ? item.product.image[0] : `http://localhost:5000${item.product.image[0]}`) : 'https://via.placeholder.com/200x300'}
                                                         alt={item.product?.name}
                                                         className="w-full h-full object-cover"
                                                     />
@@ -653,12 +638,11 @@ export default function Orders() {
                     </div>
                 )}
             </AnimatePresence>
-
             <ReviewModal
-                isOpen={reviewModal.isOpen}
-                onClose={() => setReviewModal({ isOpen: false, productId: null })}
-                productId={reviewModal.productId}
-                type="product"
+                isOpen={isReviewModalOpen}
+                onClose={() => setIsReviewModalOpen(false)}
+                productId={detailsModal.order?._id}
+                type="order"
             />
         </div>
     );
