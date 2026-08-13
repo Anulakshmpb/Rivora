@@ -6,6 +6,7 @@ import axiosInstance from '../../api/axiosInstance';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReviewModal from '../../Components/ReviewModal';
+import { getImageUrl } from '../../utils/getImageUrl';
 
 function Home() {
 	const [products, setProducts] = useState([]);
@@ -349,74 +350,44 @@ function Home() {
 								key={item._id || index}
 								className="group relative flex flex-col p-8 rounded-[2rem] bg-white border border-gray-100 shadow-[0_15px_40px_-15px_rgba(0,0,0,0.1)] hover:shadow-[0_30px_60px_-15px_rgba(0,0,0,0.15)] transition-all duration-500 hover:-translate-y-2"
 							>
-								<div className="flex gap-1 mb-8">
+								<div className="flex gap-1 mb-6">
 									{[...Array(5)].map((_, i) => (
-										<svg key={i} className={`w-4 h-4 ${i < item.rating ? 'text-yellow-400' : 'text-gray-200'} fill-current`} viewBox="0 0 20 20">
+										<svg key={i} className={`w-4 h-4 ${i < (item.rating || 5) ? 'text-yellow-400' : 'text-gray-200'} fill-current`} viewBox="0 0 20 20">
 											<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
 										</svg>
 									))}
 								</div>
 
-						<div
-							ref={reviewScrollRef}
-							className="flex gap-6 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-10 px-4"
-							style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-						>
-							{siteReviews.map((item, index) => (
-								<div
-									key={index}
-									className="flex-shrink-0 w-full md:w-[45%] lg:w-[31%] snap-center"
-								>
-									<div className="group relative flex flex-col h-full p-8 rounded-[2rem] bg-white border border-gray-100 shadow-[0_15px_40px_-15px_rgba(0,0,0,0.1)] hover:shadow-[0_30px_60px_-15px_rgba(0,0,0,0.15)] transition-all duration-500 hover:-translate-y-2">
-										<div className="flex gap-1 mb-8">
-											{[...Array(item.rating)].map((_, i) => (
-												<svg key={i} className="w-4 h-4 text-yellow-400 fill-current" viewBox="0 0 20 20">
-													<path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-												</svg>
-											))}
-										</div>
+								<p className="text-gray-600 font-medium leading-relaxed mb-6 italic flex-1">
+									"{item.review || item.comment || 'Wonderful experience!'}"
+								</p>
 
-								<div className="mt-auto flex items-center gap-5">
-									<div className="w-14 h-14 rounded-full bg-black flex items-center justify-center text-white font-black text-xl uppercase shadow-lg group-hover:scale-110 transition-transform duration-300">
-										{item.name.charAt(0)}
+								<div className="mt-auto flex items-center gap-4">
+									<div className="w-10 h-10 rounded-full bg-black flex items-center justify-center text-white font-black text-sm uppercase shadow-md overflow-hidden">
+										{item.img ? (
+											<img
+												src={getImageUrl(item.img)}
+												alt={item.name}
+												className="w-full h-full object-cover"
+											/>
+										) : (
+											item.name?.charAt(0) || 'U'
+										)}
 									</div>
 									<div>
-										<h4 className="font-bold text-gray-900 text-lg leading-none mb-1">{item.name}</h4>
+										<h4 className="font-bold text-gray-900 text-base leading-none mb-1">{item.name}</h4>
 										<span className="text-[10px] text-green-600 font-black uppercase tracking-widest flex items-center gap-1">
 											<svg className="w-3 h-3 fill-current" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293l-4 4a1 1 0 01-1.414 0l-2-2a1 1 0 111.414-1.414L9 10.586l3.293-3.293a1 1 0 111.414 1.414z" /></svg>
-											Verified Story
+											Verified Buyer
 										</span>
 									</div>
 								</div>
 
-										<div className="mt-auto flex items-center gap-5">
-											<div className="w-8 md:w-14 h-8 md:h-14 rounded-full bg-black flex items-center justify-center text-white font-black text-xl uppercase shadow-lg group-hover:scale-110 transition-transform duration-300 overflow-hidden">
-												{item.img ? (
-													<img
-														src={getImageUrl(item.img)}
-														alt={item.name}
-														className="w-full h-full object-cover"
-													/>
-												) : (
-													item.name.charAt(0)
-												)}
-											</div>
-											<div>
-												<h4 className="font-bold text-gray-900 text-lg leading-none mb-1">{item.name}</h4>
-												<span className="text-[10px] text-green-600 font-black uppercase tracking-widest flex items-center gap-1">
-													<svg className="w-3 h-3 fill-current" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293l-4 4a1 1 0 01-1.414 0l-2-2a1 1 0 111.414-1.414L9 10.586l3.293-3.293a1 1 0 111.414 1.414z" /></svg>
-													Verified Buyer
-												</span>
-											</div>
-										</div>
-
-										<div className="absolute top-6 right-8 text-black opacity-[0.03] text-8xl font-serif pointer-events-none group-hover:opacity-10 transition-opacity duration-500">
-											"
-										</div>
-									</div>
+								<div className="absolute top-6 right-8 text-black opacity-[0.03] text-8xl font-serif pointer-events-none group-hover:opacity-10 transition-opacity duration-500">
+									"
 								</div>
-							))}
-						</div>
+							</div>
+						))}
 					</div>
 				</div>
 			</div>

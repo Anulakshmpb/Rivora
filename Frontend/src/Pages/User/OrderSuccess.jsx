@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import axiosInstance from '../../api/axiosInstance';
 import ReviewModal from '../../Components/ReviewModal';
+import { getImageUrl } from '../../utils/getImageUrl';
 
 export default function OrderSuccess() {
     const location = useLocation();
