@@ -28,24 +28,30 @@ import Orders from './Pages/User/Orders';
 import { WishlistProvider } from './context/WishlistContext';
 import { ToastProvider } from './Toast/ToastContext';
 import BadRequest400, { NotFound404, InternalServer500 } from './Pages/User/Errors';
-import SiteManagement, { Coupons, Reviews } from './Pages/Admin/SiteManagement';
+import SiteManagement, { Coupons, Reviews, Contact as ContactAdmin } from './Pages/Admin/SiteManagement';
 import UserManagement from './Pages/Admin/UserManagement';
 import HomeCategory from './Pages/Admin/HomeCategory';
 import OrderSuccess from './Pages/User/OrderSuccess';
 import PaymentFailed from './Pages/User/PaymentFailed';
 import WalletPayment from './Pages/User/WalletPayment';
 import Order from './Pages/Admin/Order';
-
+import Contact from './Pages/User/Contact';
+import SaleReport from './Pages/Admin/SaleReport';
+import CustomerMessages from './Pages/Admin/CustomerMessages';
+import ChatBox from './Pages/User/Chatbox';
+import Notification from './Pages/User/Notification';
+import { NotificationProvider } from './context/NotificationContext';
 
 function AppContent() {
   const location = useLocation();
 
-  const authRoutes = ['/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/admin/login', '/admin/dashboard', '/admin/users', '/products', '/add-product', '/site', '/site/home-category', '/site/coupons', '/site/reviews', '/admin/orders'];
+  const authRoutes = ['/login', '/register', '/forgot-password', '/verify-otp', '/reset-password', '/admin/login', '/admin/dashboard', '/admin/users', '/admin/products', '/admin/add-product', '/admin/site', '/admin/site/home-category', '/admin/site/coupons', '/admin/site/reviews', '/admin/site/contact', '/admin/orders', '/admin/sales-report', '/admin/messages'];
   const hideLayout = authRoutes.includes(location.pathname);
 
   return (
     <div className="App">
       {!hideLayout && <NavBar />}
+      {!location.pathname.startsWith('/admin') && <ChatBox />}
       <Routes>
         <Route path="/" element={<Home />} />
 
@@ -78,7 +84,8 @@ function AppContent() {
         <Route path="/order-success" element={<OrderSuccess />} />
         <Route path="/payment-failed" element={<PaymentFailed />} />
         <Route path="/wishlist" element={<WishList />} />
-
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/notification" element={<Notification />} />
         {/* Admin */}
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route
@@ -90,7 +97,7 @@ function AppContent() {
           }
         />
         <Route
-          path="/products"
+          path="/admin/products"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <ProductManagement />
@@ -106,7 +113,7 @@ function AppContent() {
           }
         />
         <Route
-          path="/site"
+          path="/admin/site"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <SiteManagement />
@@ -114,7 +121,7 @@ function AppContent() {
           }
         />
         <Route
-          path="/site/home-category"
+          path="/admin/site/home-category"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <HomeCategory />
@@ -130,7 +137,7 @@ function AppContent() {
           }
         />
         <Route
-          path="/site/coupons"
+          path="/admin/site/coupons"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <Coupons />
@@ -138,7 +145,7 @@ function AppContent() {
           }
         />
         <Route
-          path="/site/reviews"
+          path="/admin/site/reviews"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <Reviews />
@@ -146,10 +153,34 @@ function AppContent() {
           }
         />
         <Route
-          path="/add-product"
+          path="/admin/site/contact"
+          element={
+            <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
+              <ContactAdmin />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/add-product"
           element={
             <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
               <AddProduct />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/sales-report"
+          element={
+            <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
+              <SaleReport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/messages"
+          element={
+            <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/login">
+              <CustomerMessages />
             </ProtectedRoute>
           }
         />
@@ -219,15 +250,17 @@ function AppContent() {
 function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <AppContent />
-            </WishlistProvider>
-          </CartProvider>
-        </AuthProvider>
-      </ToastProvider>
+      <NotificationProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <CartProvider>
+              <WishlistProvider>
+                <AppContent />
+              </WishlistProvider>
+            </CartProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </NotificationProvider>
     </BrowserRouter>
   );
 }

@@ -31,8 +31,6 @@ class DbConnection {
 			console.log("db connected");
 			this.registerEvents();
 
-
-
 		} catch (error) {
 			console.log("Database connection error:", error);
 			process.exit(1);
@@ -69,6 +67,7 @@ class DbConnection {
 	async healthCheck() {
 		try {
 			await mongoose.connection.db.admin().ping();
+			// This executes the actual ping command on the admin database. MongoDB admin database.
 			return {
 				healthy: "healthy",
 				connect: this.isConnected

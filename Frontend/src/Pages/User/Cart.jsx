@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import axiosInstance from '../../api/axiosInstance';
 import { useToast } from '../../Toast/ToastContext';
+import { getImageUrl } from '../../utils/getImageUrl';
 
 const TrashIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></svg>
@@ -10,6 +12,7 @@ const TrashIcon = () => (
 
 export default function Cart() {
     const { cartItems, updateQuantity, removeFromCart, cartTotalPrice, cartTotalItems, appliedCoupon, setAppliedCoupon } = useCart();
+    const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
     const { showToast } = useToast();
 
@@ -33,7 +36,7 @@ export default function Cart() {
     React.useEffect(() => {
         if (appliedCoupon && cartTotalPrice < appliedCoupon.minAmount) {
             setAppliedCoupon(null);
-            showToast('Coupon Removed', `Cart total is now below ₹${appliedCoupon.minAmount}. Coupon removed.`, 'warning');
+            showToast(`Cart total is now below ₹${appliedCoupon.minAmount}. Coupon removed.`, 'warning');
         }
     }, [cartTotalPrice, appliedCoupon, showToast]);
 
@@ -46,9 +49,9 @@ export default function Cart() {
                 cartTotal: cartTotalPrice
             });
             setAppliedCoupon(res.data);
-            showToast('Success', `Coupon "${res.data.code}" applied!`, 'success');
+            showToast(`Coupon "${res.data.code}" applied!`, 'success');
         } catch (err) {
-            showToast('Invalid Coupon', err.message || 'Failed to apply coupon', 'error');
+            showToast(err.message || 'Failed to apply coupon', 'error');
             setAppliedCoupon(null);
         } finally {
             setIsVerifying(false);
@@ -58,7 +61,7 @@ export default function Cart() {
     const removeCoupon = () => {
         setAppliedCoupon(null);
         setCouponCode('');
-        showToast('Coupon Removed', 'The discount has been removed', 'info');
+        showToast('The discount has been removed', 'info');
     };
 
     const shipping = cartTotalItems > 0 ? 15.00 : 0;
@@ -66,9 +69,30 @@ export default function Cart() {
     const taxes = (cartTotalPrice - discountAmount) * 0.08; // Assuming 8% tax on discounted price
     const orderTotal = (cartTotalPrice - discountAmount) + shipping + taxes;
 
+    const handleCheckout = () => {
+        if (!isAuthenticated) {
+            showToast('Please login to proceed with checkout.', 'info');
+            navigate('/login', { state: { from: '/cart' } });
+            return;
+        }
+
+        const outOfStockItems = cartItems.filter(item => {
+            const stock = item.product.quantity || 0;
+            return stock < item.quantity;
+        });
+
+        if (outOfStockItems.length > 0) {
+            const firstItem = outOfStockItems[0];
+            showToast(`"${firstItem.product.name}" only has ${firstItem.product.quantity} items left.`, 'error');
+            return;
+        }
+
+        navigate('/checkout');
+    };
+
     return (
         <div className="bg-[#FDFDFB] min-h-screen text-[#1A1A1A] font-sans selection:bg-slate-900 selection:text-white pt-[120px] pb-20">
-            <div className="max-w-[1200px] mx-auto px-8">
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-8">
                 <div className="mb-10">
                     <h1 className="text-4xl font-serif font-medium tracking-tight">Your Cart</h1>
                     <p className="text-slate-500 mt-2 text-sm font-medium tracking-wide">
@@ -99,7 +123,7 @@ export default function Cart() {
                         {/* Cart Items List */}
                         <div className="flex-1 w-full space-y-6">
                             {cartItems.map((item) => (
-                                <div key={item.id} className="flex gap-6 bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm relative group">
+                                <div key={item.id} className="flex flex-col sm:flex-row gap-6 bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm relative group">
                                     <button
                                         onClick={() => removeFromCart(item.id)}
                                         className="absolute top-6 right-6 p-2 text-red-600 hover:text-red-900 hover:bg-red-50 rounded-full transition-all opacity-100"
@@ -107,28 +131,28 @@ export default function Cart() {
                                         <TrashIcon />
                                     </button>
 
-                                    <div className="w-32 h-40 bg-slate-50 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => navigate(`/product-list/${item.product._id}`)}>
+                                    <div className="w-32 h-40 mx-auto sm:mx-0 bg-slate-50 rounded-xl overflow-hidden flex-shrink-0 cursor-pointer" onClick={() => navigate(`/product-list/${item.product._id}`)}>
                                         <img
                                             src={(() => {
                                                 const imgPath = Array.isArray(item.product.image) ? item.product.image[0] : (item.product.image || '');
-                                                if (!imgPath) return 'https://via.placeholder.com/600x800';
-                                                return imgPath.startsWith('http') || imgPath.startsWith('/uploads') ? (imgPath.startsWith('http') ? imgPath : `http://localhost:5000${imgPath}`) : imgPath;
+                                                if (!imgPath) return "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 4'%3E%3Crect width='3' height='4' fill='%23f1f5f9'/%3E%3C/svg%3E";
+                                                return getImageUrl(imgPath);
                                             })()}
                                             alt={item.product.name}
                                             className="w-full h-full object-cover"
                                         />
                                     </div>
 
-                                    <div className="flex-1 flex flex-col justify-between py-1">
+                                    <div className="flex-1 flex flex-col justify-between py-1 w-full text-center sm:text-left">
                                         <div>
-                                            <div className="flex justify-between items-start pr-12">
+                                            <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start gap-2 pr-0 sm:pr-12">
                                                 <h3 className="text-lg font-serif font-medium cursor-pointer hover:text-slate-600 transition-colors" onClick={() => navigate(`/product-list/${item.product._id}`)}>
                                                     {item.product.name}
                                                 </h3>
                                             </div>
                                             <p className="text-sm font-medium text-slate-900 mt-1">${Number(item.product.price).toFixed(2)}</p>
 
-                                            <div className="flex gap-4 mt-4 text-[11px] font-black uppercase tracking-widest text-slate-500">
+                                            <div className="flex flex-wrap justify-center sm:justify-start gap-2 sm:gap-4 mt-4 text-[11px] font-black uppercase tracking-widest text-slate-500">
                                                 {item.size && (
                                                     <span className="bg-slate-50 px-3 py-1 rounded-md">Size: {item.size}</span>
                                                 )}
@@ -144,7 +168,7 @@ export default function Cart() {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-4 mt-4">
+                                        <div className="flex justify-center sm:justify-start items-center gap-4 mt-4">
                                             <div className="flex items-center bg-slate-50 rounded-lg border border-slate-100 p-1">
                                                 <button
                                                     onClick={() => updateQuantity(item.id, item.quantity - 1)}
@@ -155,7 +179,8 @@ export default function Cart() {
                                                 <span className="w-8 text-center text-xs font-black">{item.quantity}</span>
                                                 <button
                                                     onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                                                    className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors rounded-md hover:bg-white"
+                                                    disabled={item.quantity >= item.product.quantity}
+                                                    className={`w-8 h-8 flex items-center justify-center transition-colors rounded-md ${item.quantity >= item.product.quantity ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-slate-900 hover:bg-white'}`}
                                                 >
                                                     +
                                                 </button>
@@ -166,9 +191,9 @@ export default function Cart() {
                             ))}
 
                             {/* Moved Coupon Section */}
-                            <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm mt-8">
+                            <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-slate-100 shadow-sm mt-8">
                                 <div className="flex flex-col md:flex-row md:items-end gap-6">
-                                    <div className="flex-1">
+                                    <div className="flex-1 w-full">
                                         <div className="flex justify-between items-center mb-4 px-1">
                                             <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-500">PROMOTION CODE</h3>
                                             <button
@@ -195,18 +220,18 @@ export default function Cart() {
                                                 </button>
                                             </div>
                                         ) : (
-                                            <div className="relative">
+                                            <div className="flex flex-col sm:relative sm:block gap-3">
                                                 <input
                                                     type="text"
                                                     value={couponCode}
                                                     onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                                                     placeholder="Enter Code"
-                                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl h-16 pl-6 pr-32 text-sm font-black tracking-widest focus:border-slate-900 focus:bg-white transition-all outline-none"
+                                                    className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl h-14 sm:h-16 pl-6 pr-6 sm:pr-36 text-sm font-black tracking-widest focus:border-slate-900 focus:bg-white transition-all outline-none"
                                                 />
                                                 <button
                                                     onClick={handleApplyCoupon}
                                                     disabled={isVerifying || !couponCode.trim()}
-                                                    className="absolute right-2 top-2 bottom-2 px-8 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black disabled:bg-slate-200 disabled:text-slate-500 transition-all active:scale-95 shadow-lg shadow-slate-900/10"
+                                                    className="w-full sm:w-auto sm:absolute sm:right-2 sm:top-2 sm:bottom-2 h-12 sm:h-auto px-8 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black disabled:bg-slate-200 disabled:text-slate-500 transition-all active:scale-95 shadow-lg shadow-slate-900/10"
                                                 >
                                                     {isVerifying ? 'Verifying...' : 'Apply Code'}
                                                 </button>
@@ -248,7 +273,7 @@ export default function Cart() {
                         </div>
 
                         {/* Order Summary Sidebar */}
-                        <div className="w-full lg:w-[380px] bg-white p-8 rounded-[2rem] border border-slate-100 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.05)] sticky top-32">
+                        <div className="w-full lg:w-[380px] bg-white p-6 sm:p-8 rounded-[2rem] border border-slate-100 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.05)] sticky top-32">
                             <h2 className="text-lg font-serif font-medium mb-6">Order Summary</h2>
 
                             <div className="space-y-4 text-sm font-medium text-slate-600 border-b border-slate-100 pb-6 mb-6">
@@ -278,7 +303,7 @@ export default function Cart() {
                             </div>
 
                             <button
-                                onClick={() => navigate('/checkout')}
+                                onClick={handleCheckout}
                                 className="w-full bg-slate-900 text-white h-14 rounded-2xl text-[11px] font-black uppercase tracking-[0.3em] shadow-xl shadow-slate-900/20 hover:bg-black hover:-translate-y-0.5 transition-all active:scale-95 mb-4"
                             >
                                 Checkout

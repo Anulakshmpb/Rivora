@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useNotification } from '../../context/NotificationContext';
 import axiosInstance from '../../api/axiosInstance';
 
 export default function NavBar() {
@@ -13,6 +14,7 @@ export default function NavBar() {
     const { isAuthenticated, logout } = useAuth();
     const { cartTotalItems } = useCart();
     const { wishlisttotal } = useWishlist();
+    const { unreadCount } = useNotification();
     const [searchQuery, setSearchQuery] = useState('');
     const [allProducts, setAllProducts] = useState([]);
     const [filteredResults, setFilteredResults] = useState([]);
@@ -28,7 +30,7 @@ export default function NavBar() {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    // Fetch products for live search
+    // Fetch products
     useEffect(() => {
         const fetchProducts = async () => {
             try {
@@ -43,13 +45,12 @@ export default function NavBar() {
         fetchProducts();
     }, []);
 
-    // Handle search filtering and dropdown visibility
     useEffect(() => {
         if (searchQuery.trim().length > 0) {
             const filtered = allProducts.filter(product =>
                 product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 (product.category && product.category.some(cat => cat.toLowerCase().includes(searchQuery.toLowerCase())))
-            ).slice(0, 5); // Limit to 5 results
+            ).slice(0, 5);
             setFilteredResults(filtered);
             setShowDropdown(true);
         } else {
@@ -58,21 +59,18 @@ export default function NavBar() {
         }
     }, [searchQuery, allProducts]);
 
-    // Close dropdown on click outside
     useEffect(() => {
         const handleClickOutside = () => setShowDropdown(false);
         window.addEventListener('click', handleClickOutside);
         return () => window.removeEventListener('click', handleClickOutside);
     }, []);
 
-    // Sync search query from URL
     useEffect(() => {
         const params = new URLSearchParams(location.search);
         const q = params.get('search');
         if (q) setSearchQuery(q);
     }, [location.search]);
 
-    // Dynamic search: update URL as user types (only if on product-list)
     useEffect(() => {
         const timer = setTimeout(() => {
             if (location.pathname === '/product-list') {
@@ -82,7 +80,7 @@ export default function NavBar() {
                     navigate('/product-list', { replace: true });
                 }
             }
-        }, 500); // 500ms debounce
+        }, 500);
         return () => clearTimeout(timer);
     }, [searchQuery, location.pathname, navigate]);
 
@@ -128,17 +126,16 @@ export default function NavBar() {
         { name: 'Home', href: '/' },
         { name: 'Collections', href: '/product-list', hasBadge: 'New' },
         { name: 'About', href: '/#about-section' },
-        { name: 'Contact', href: '#' },
+        { name: 'Contact', href: '/contact' },
     ];
 
     return (
-        <nav className={`fixed top-0 left-0 right-0 z-[100] transition-all duration-500 font-inter mb-[50px] ${isScrolled ? 'py-0' : 'py-4'
+        <nav className={`fixed top-0 left-0 right-0 z-[100] transition-all duration-500 font-inter mb-[50px] ${isScrolled ? 'py-0' : 'py-3'
             }`}>
             <div className={`mx-auto transition-all duration-500 ${isScrolled
-                ? 'max-w-full bg-white/80 backdrop-blur-2xl border-b border-gray-200/50 shadow-md px-10 py-3'
-                : 'max-w-[2000px] bg-white/20 backdrop-blur-lg border border-white/30 shadow-2xl rounded-[1.5rem] mx-6 px-8 py-4'
+                ? 'max-w-full bg-white/80 backdrop-blur-2xl border-b border-gray-200/50 shadow-md px-4 md:px-10 py-3'
+                : 'max-w-[2000px] bg-white/20 backdrop-blur-lg border border-white/30 shadow-2xl mx-2 sm:mx-6 px-4 sm:px-8 py-3 sm:py-4'
                 } flex justify-between items-center`}>
-                {/* Mobile Menu Toggle */}
                 <button
                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                     className="lg:hidden text-gray-700 hover:text-black transition-colors"
@@ -151,7 +148,6 @@ export default function NavBar() {
                     <img src={Logo} alt="LOGO" className="h-8 lg:h-10 w-auto object-contain cursor-pointer" />
                 </div>
 
-                {/* Desktop Nav Links */}
                 <div className="hidden lg:flex items-center gap-10">
                     {navLinks.map((link) => (
                         <a
@@ -170,8 +166,7 @@ export default function NavBar() {
                     ))}
                 </div>
 
-                {/* Actions */}
-                <div className="flex items-center gap-4 lg:gap-7">
+                <div className="flex items-center gap-2 sm:gap-4 lg:gap-7">
                     {/* Search Bar */}
                     <div className="hidden md:flex relative items-center group" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center bg-gray-100/50 hover:bg-gray-100 border border-transparent focus-within:border-black/5 focus-within:bg-white rounded-full transition-all duration-300 w-48 lg:w-64 px-4 py-1.5 shadow-sm">
@@ -254,7 +249,7 @@ export default function NavBar() {
 
 
                     <button onClick={() => navigate('/profile')}
-                        className="hidden sm:block p-2 text-gray-700 hover:text-black hover:bg-gray-100 rounded-full transition-all">
+                        className="p-2 text-gray-700 hover:text-black hover:bg-gray-100 rounded-full transition-all">
                         <UserIcon />
                     </button>
 
@@ -277,8 +272,14 @@ export default function NavBar() {
                         )}
                     </button>
 
-                    <button className="p-2 text-gray-700 hover:text-black hover:bg-gray-100 rounded-full transition-all">
+                    <button onClick={() => navigate('/notification')}
+                        className="relative p-2 text-gray-700 hover:text-black hover:bg-gray-100 rounded-full transition-all">
                         <BellIcon />
+                        {unreadCount > 0 && (
+                            <span className="absolute top-1 right-1 bg-red-500 text-[8px] text-white w-4 h-4 flex items-center justify-center rounded-full border-2 border-white font-bold">
+                                {unreadCount}
+                            </span>
+                        )}
                     </button>
 
                     {isAuthenticated ? (
@@ -295,7 +296,6 @@ export default function NavBar() {
                 </div>
             </div>
 
-            {/* Mobile Menu Backdrop */}
             {isMobileMenuOpen && (
                 <div
                     className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[51] lg:hidden"
@@ -303,7 +303,6 @@ export default function NavBar() {
                 />
             )}
 
-            {/* Mobile Menu Sidebar */}
             <div className={`fixed top-0 left-0 h-screen w-[280px] bg-white z-[52] shadow-2xl transition-transform duration-300 lg:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}>
                 <div className="flex flex-col h-full p-8">
@@ -314,7 +313,6 @@ export default function NavBar() {
                         </button>
                     </div>
 
-                    {/* Mobile Search */}
                     <div className="mb-8 relative">
                         <div className="flex items-center bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3">
                             <input
@@ -347,9 +345,6 @@ export default function NavBar() {
                         ))}
                     </div>
                     <div className="mt-auto pt-8 border-t border-gray-100 space-y-6">
-                        <button className="flex items-center gap-4 text-gray-700 font-semibold w-full text-left p-2 hover:bg-gray-50 rounded-xl transition-all">
-                            <UserIcon /> Profile
-                        </button>
                         {isAuthenticated ? (
                             <button onClick={handleLogout} className="flex items-center gap-4 text-red-600 font-bold w-full text-left p-2 hover:bg-red-50 rounded-xl transition-all">
                                 Logout

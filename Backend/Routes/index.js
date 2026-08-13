@@ -20,7 +20,7 @@ const setupRoutes = (app) => {
     app.use('/api/admin', adminRoutes);
     app.use('/api/products', productRoutes);
     app.use('/api/categories', categoryRoutes);
-    app.use('/api/home-category', homeCategoryRoutes);
+    app.use('/api/home-categories', homeCategoryRoutes);
     app.use('/api/coupons', couponRoutes);
     app.use('/api/orders', orderRoutes);
     app.use('/api/cart', cartRoutes);

@@ -4,6 +4,8 @@ import SideBar from '../Layouts/SideBar';
 import Header from '../Layouts/Header';
 import axiosInstance from '../../../api/axiosInstance';
 import { useToast } from '../../../Toast/ToastContext';
+import Loader from '../../../Components/Loader';
+import { getImageUrl } from '../../../utils/getImageUrl';
 
 export default function ProductManagement() {
   const navigate = useNavigate();
@@ -58,9 +60,9 @@ export default function ProductManagement() {
 
   const processedProducts = useMemo(() => {
     let result = products.filter(p =>
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.category && p.category.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (p.code && p.code.toLowerCase().includes(searchTerm.toLowerCase()))
+      (p.name && String(p.name).toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (p.displayCategory && String(p.displayCategory).toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (p.code && String(p.code).toLowerCase().includes(searchTerm.toLowerCase()))
     );
 
     if (stockSort === 'out-of-stock') {
@@ -169,7 +171,7 @@ export default function ProductManagement() {
 
           {/* Action */}
           <section className="flex flex-col lg:flex-row justify-between items-center mb-6">
-            <div className="relative w-full lg:max-w-xl">
+            <div className="relative w-full lg:max-w-sm">
               <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-5 h-5" />
               <input
                 type="text"
@@ -179,9 +181,8 @@ export default function ProductManagement() {
                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+            <div className="flex flex-nowrap overflow-x-auto items-center gap-3 w-full lg:w-auto pb-2 scrollbar-hide">
               <ActionButton icon={<FilterIcon />}>Filter</ActionButton>
-              <ActionButton icon={<DownloadIcon />}>Export CSV</ActionButton>
               <div className="relative group">
                 <select
                   value={stockSort}
@@ -201,7 +202,7 @@ export default function ProductManagement() {
                 </div>
               </div>
               <button
-                onClick={() => navigate('/add-product')}
+                onClick={() => navigate('/admin/add-product')}
                 className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-lg shadow-blue-600/20 active:scale-95"
               >
                 <PlusIcon className="w-5 h-5" />
@@ -235,10 +236,7 @@ export default function ProductManagement() {
                   {isLoading ? (
                     <tr>
                       <td colSpan="6" className="px-6 py-20 text-center">
-                        <div className="flex flex-col items-center gap-3">
-                          <div className="w-10 h-10 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin" />
-                          <span className="text-sm font-bold text-slate-500 uppercase tracking-widest">Loading Catalog...</span>
-                        </div>
+                        <Loader size="md" variant="admin" text="Loading Catalog..." />
                       </td>
                     </tr>
                   ) : currentItems.length > 0 ? currentItems.map((product) => (
@@ -248,12 +246,12 @@ export default function ProductManagement() {
                           <div className="w-12 h-12 rounded-lg bg-slate-100 flex items-center justify-center overflow-hidden ring-1 ring-slate-200 shadow-sm">
                             {product.displayImage ? (
                               <img
-                                src={product.displayImage.startsWith('http') || product.displayImage.startsWith('/uploads') ? (product.displayImage.startsWith('http') ? product.displayImage : `http://localhost:5000${product.displayImage}`) : product.displayImage}
+                                src={getImageUrl(product.displayImage)}
                                 alt={product.name}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
                                   e.target.onerror = null;
-                                  e.target.src = 'https://via.placeholder.com/150?text=Error';
+                                  e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Crect width='1' height='1' fill='%23f1f5f9'/%3E%3C/svg%3E";
                                 }}
                               />
                             ) : (
@@ -274,8 +272,8 @@ export default function ProductManagement() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-center gap-2">
-                          <IconButton icon={<EyeIcon />} className="text-emerald-600 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100" title='View' onClick={() => navigate('/add-product', { state: { product, mode: 'view' } })} />
-                          <IconButton icon={<EditIcon />} className=" text-yellow-600 hover:text-yellow-800 bg-yellow-50 hover:bg-yellow-100" title='Edit' onClick={() => navigate('/add-product', { state: { product, mode: 'edit' } })} />
+                          <IconButton icon={<EyeIcon />} className="text-emerald-600 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100" title='View' onClick={() => navigate('/admin/add-product', { state: { product, mode: 'view' } })} />
+                          <IconButton icon={<EditIcon />} className=" text-yellow-600 hover:text-yellow-800 bg-yellow-50 hover:bg-yellow-100" title='Edit' onClick={() => navigate('/admin/add-product', { state: { product, mode: 'edit' } })} />
                           <IconButton icon={<TrashIcon />} className="text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100" onClick={() => handleDelete(product.id, product.name)} title='Delete' />
                         </div>
                       </td>
@@ -630,7 +628,6 @@ const AlertTriangleIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24
 const CheckCircleIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>;
 const SearchIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>;
 const FilterIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>;
-const DownloadIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
 const EditIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>;
 const PlusIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>;
 // const MoreVerticalIcon = (props) => <svg {...props} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>;

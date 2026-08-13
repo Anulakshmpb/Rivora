@@ -6,6 +6,8 @@ import axios from 'axios';
 import axiosInstance from '../../../api/axiosInstance';
 import Joi from 'joi';
 import { useToast } from '../../../Toast/ToastContext';
+import Loader from '../../../Components/Loader';
+import { getImageUrl } from '../../../utils/getImageUrl';
 
 const schema = Joi.object({
 	name: Joi.string().min(3).max(50).required().messages({
@@ -79,11 +81,9 @@ export default function AddProduct() {
 	useEffect(() => {
 		const fetchCategories = async () => {
 			try {
-				const response = await axios.get('http://localhost:5000/api/categories', {
-					withCredentials: true
-				});
-				if (response.data.success) {
-					setCategories(response.data.data.categories);
+				const response = await axiosInstance.get('/api/categories');
+				if (response.success) {
+					setCategories(response.data.categories);
 				}
 			} catch (error) {
 				console.error('Failed to fetch categories:', error);
@@ -228,7 +228,7 @@ export default function AddProduct() {
 
 			if (response.success || (response.data && response.data.success)) {
 				showToast(isEditMode ? 'Product updated successfully!' : 'Product published successfully!', 'success');
-				navigate('/products');
+				navigate('/admin/products');
 			}
 		} catch (error) {
 			const errorMessage = error.message || error.response?.data?.error?.message || error.response?.data?.message || 'Failed to publish product';
@@ -273,7 +273,7 @@ export default function AddProduct() {
 									className="flex-1 md:flex-none bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-2xl font-bold text-sm transition-all shadow-lg shadow-indigo-200 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
 								>
 									{isLoading || isProcessingImages ? (
-										<div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+										<Loader size="xs" variant="white" inline />
 									) : (
 										<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" /></svg>
 									)}
@@ -349,7 +349,7 @@ export default function AddProduct() {
 									{images.map((img, idx) => (
 										<div key={img.id || idx} className="aspect-[3/4] rounded-2xl bg-slate-100 relative overflow-hidden group border border-slate-100 shadow-sm">
 											<img
-												src={img.url.startsWith('http') || img.url.startsWith('/uploads') ? (img.url.startsWith('http') ? img.url : `http://localhost:5000${img.url}`) : img.url}
+												src={getImageUrl(img.url)}
 												className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
 												alt="Preview"
 											/>
@@ -435,7 +435,7 @@ export default function AddProduct() {
 												className={`w-full px-5 py-4 bg-slate-100 border-none rounded-2xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500/20 transition-all outline-none appearance-none cursor-pointer disabled:opacity-50 ${errors.category ? 'ring-2 ring-rose-500/50' : ''}`}
 											// disabled={fetchingCategories}
 											>
-												<option value="" disabled selected>+ Add Category</option>
+												<option value="" disabled>+ Add Category</option>
 												{categories.map(category => (
 													<option key={category._id} value={category.name}>
 														{category.name}

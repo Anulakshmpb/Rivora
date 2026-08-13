@@ -20,7 +20,7 @@ export function CartProvider({ children }) {
         const loadCart = async () => {
             if (authLoading) return;
 
-            const token = localStorage.getItem('token');
+            const token = localStorage.getItem('user_token') || localStorage.getItem('token');
             if (user && token && user.role === 'user') {
                 setIsLoading(true);
                 try {
@@ -71,7 +71,7 @@ export function CartProvider({ children }) {
 
     useEffect(() => {
         if (isInitialized) {
-            if (!user) {
+            if (!user || user.role === 'admin') {
                 localStorage.setItem('atelier_cart', JSON.stringify(cartItems));
             }
             if (appliedCoupon) {
@@ -110,8 +110,9 @@ export function CartProvider({ children }) {
 
     const addToCart = async (product, quantity, size, color = 'default') => {
         const itemColor = color || 'default';
+        const isNormalUser = user && user.role === 'user';
 
-        if (user) {
+        if (isNormalUser) {
             try {
                 const res = await axiosInstance.post('/api/cart/add', {
                     productId: product._id,
@@ -136,10 +137,11 @@ export function CartProvider({ children }) {
                     showToast("Product added to cart successfully", "success");
                 }
             } catch (error) {
-                showToast(error.message, "error");  
-                const isAuthError = error.error?.statusCode === 401 || error.statusCode === 401 || error.message?.includes('token');
+                const isAuthError = error.error?.statusCode === 401 || error.statusCode === 401 || error.message?.includes('token') || error.message?.toLowerCase().includes('authorized');
                 
-                if (isAuthError) {
+                if (!isAuthError) {
+                    showToast(error.message, "error");  
+                } else {
                     // Fallback to guest cart if token expired
                     addToGuestCart(product, quantity, size, itemColor);
                 }
@@ -153,7 +155,7 @@ export function CartProvider({ children }) {
         const itemToRemove = cartItems.find(item => item.id === itemId);
         if (!itemToRemove) return;
 
-        if (user) {
+        if (user && user.role === 'user') {
             try {
                 const res = await axiosInstance.delete('/api/cart/remove', {
                     data: {
@@ -163,13 +165,15 @@ export function CartProvider({ children }) {
                     }
                 });
                 if (res.success) {
-                    const items = res.data.items.map(item => ({
-                        id: `${item.product._id}-${item.size}-${item.color || 'default'}`,
-                        product: item.product,
-                        quantity: item.quantity,
-                        size: item.size,
-                        color: item.color
-                    }));
+                    const items = res.data.items
+                        .filter(item => item.product)
+                        .map(item => ({
+                            id: `${item.product._id}-${item.size}-${item.color || 'default'}`,
+                            product: item.product,
+                            quantity: item.quantity,
+                            size: item.size,
+                            color: item.color
+                        }));
                     setCartItems(items);
                     showToast("Product removed from cart successfully", "success");
                 }
@@ -186,7 +190,7 @@ export function CartProvider({ children }) {
         const itemToUpdate = cartItems.find(item => item.id === itemId);
         if (!itemToUpdate) return;
 
-        if (user) {
+        if (user && user.role === 'user') {
             try {
                 const res = await axiosInstance.put('/api/cart/update', {
                     productId: itemToUpdate.product._id,
@@ -195,15 +199,16 @@ export function CartProvider({ children }) {
                     color: itemToUpdate.color
                 });
                 if (res.success) {
-                    const items = res.data.items.map(item => ({
-                        id: `${item.product._id}-${item.size}-${item.color || 'default'}`,
-                        product: item.product,
-                        quantity: item.quantity,
-                        size: item.size,
-                        color: item.color
-                    }));
+                    const items = res.data.items
+                        .filter(item => item.product)
+                        .map(item => ({
+                            id: `${item.product._id}-${item.size}-${item.color || 'default'}`,
+                            product: item.product,
+                            quantity: item.quantity,
+                            size: item.size,
+                            color: item.color
+                        }));
                     setCartItems(items);
-                    showToast("Product quantity updated successfully", "success");
                 }
             } catch (error) {
                 showToast(error.message, "error");
@@ -218,7 +223,7 @@ export function CartProvider({ children }) {
     };
 
     const clearCart = async () => {
-        if (user) {
+        if (user && user.role === 'user') {
             try {
                 await axiosInstance.delete('/api/cart/clear');
                 setCartItems([]);

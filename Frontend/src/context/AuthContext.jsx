@@ -9,7 +9,12 @@ export const AuthProvider = ({ children }) => {
 
     useEffect(() => {
         const checkAuth = async () => {
-            const token = localStorage.getItem('token');
+            const adminToken = localStorage.getItem('admin_token');
+            const userToken = localStorage.getItem('user_token');
+            const legacyToken = localStorage.getItem('token');
+            
+            const token = adminToken || userToken || legacyToken;
+
             if (!token) {
                 setLoading(false);
                 return;
@@ -34,18 +39,36 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     useEffect(() => {
-        const handleAuthError = () => {
-            setUser(null);
-            localStorage.removeItem('token');
+        const handleUserAuthError = () => {
+            const isAdminPath = window.location.pathname.startsWith('/admin');
+            if (!isAdminPath) {
+                setUser(null);
+            }
         };
 
-        window.addEventListener('auth-error', handleAuthError);
-        return () => window.removeEventListener('auth-error', handleAuthError);
+        const handleAdminAuthError = () => {
+            const isAdminPath = window.location.pathname.startsWith('/admin');
+            if (isAdminPath) {
+                setUser(null);
+            }
+        };
+
+        window.addEventListener('user-auth-error', handleUserAuthError);
+        window.addEventListener('admin-auth-error', handleAdminAuthError);
+        return () => {
+            window.removeEventListener('user-auth-error', handleUserAuthError);
+            window.removeEventListener('admin-auth-error', handleAdminAuthError);
+        };
     }, []);
 
     const login = async (userData, token) => {
         setUser(userData);
-        if (token) localStorage.setItem('token', token);
+        if (token) {
+            const key = userData.role === 'admin' ? 'admin_token' : 'user_token';
+            localStorage.setItem(key, token);
+            // Clear legacy token to force migration
+            localStorage.removeItem('token');
+        }
     };
 
     const logout = async () => {
@@ -53,10 +76,12 @@ export const AuthProvider = ({ children }) => {
             await axiosInstance.post('/api/auth/logout');
             setUser(null);
             localStorage.removeItem('token');
+            localStorage.removeItem('user_token');
         } catch (err) {
             console.error('Logout failed', err);
             setUser(null);
             localStorage.removeItem('token');
+            localStorage.removeItem('user_token');
         }
     };
 

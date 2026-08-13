@@ -1,18 +1,38 @@
 const User = require('../Modals/User');
-const { verifyUserToken, verifyAdminToken } = require('../utils/jwt');
+const { verifyUserToken, verifyAdminToken: jwtVerifyAdminToken } = require('../utils/jwt');
 const { sendError } = require('../utils/response');
 const logger = require('../utils/logger');
 
-const extractToken = (req) => {
+const extractToken = (req, type) => {
     const authHeader = req.headers.authorization;
 
     if (authHeader && authHeader.startsWith("Bearer ")) {
-        return authHeader.split(" ")[1];
+        const token = authHeader.split(" ")[1];
+        try {
+            if (type === 'admin') {
+                jwtVerifyAdminToken(token);
+                return token;
+            } else if (type === 'user') {
+                verifyUserToken(token);
+                return token;
+            } else {
+                try {
+                    verifyUserToken(token);
+                    return token;
+                } catch {
+                    jwtVerifyAdminToken(token);
+                    return token;
+                }
+            }
+        } catch (err) {
+            // Header token is not of the requested type; fall back to cookies
+        }
     }
 
-    // Try to extract from cookie if header is missing
-    if (req.cookies && req.cookies.token) {
-        return req.cookies.token;
+    if (req.cookies) {
+        if (type === 'admin' && req.cookies.admin_token) return req.cookies.admin_token;
+        if (type === 'user' && req.cookies.user_token) return req.cookies.user_token;
+        if (req.cookies.token) return req.cookies.token;
     }
 
     return null;
@@ -25,7 +45,7 @@ const findUser = async (id) => {
 const authenticateUser = async (req, res, next) => {
     try {
 
-        const token = extractToken(req);
+        const token = extractToken(req, 'user');
 
         if (!token)
             return sendError(res, "Access token required", 401);
@@ -52,6 +72,7 @@ const authenticateUser = async (req, res, next) => {
             ip: req.ip
         });
         res.clearCookie('token');
+        res.clearCookie('user_token');
         return sendError(res, "Invalid or expired token", 401);
     }
 };
@@ -65,12 +86,12 @@ const findAdmin = async (id) => {
 const authenticateAdmin = async (req, res, next) => {
     try {
 
-        const token = extractToken(req);
+        const token = extractToken(req, 'admin');
 
         if (!token)
             return sendError(res, "Admin token required", 401);
 
-        const decoded = verifyAdminToken(token);
+        const decoded = jwtVerifyAdminToken(token);
 
         const admin = await findAdmin(decoded.id);
 
@@ -94,6 +115,7 @@ const authenticateAdmin = async (req, res, next) => {
             error: error.message
         });
 
+        res.clearCookie('admin_token');
         return sendError(res, "Invalid admin token", 401);
     }
 };
@@ -111,40 +133,102 @@ const requireAdmin = (req, res, next) => {
 
 const authenticateUserOrAdmin = async (req, res, next) => {
     try {
-        const token = extractToken(req);
-        if (!token) return sendError(res, "Authentication token required", 401);
+        const adminToken = extractToken(req, 'admin');
+        const userToken = extractToken(req, 'user');
+        
+        if (!adminToken && !userToken) return sendError(res, "Authentication token required", 401);
 
-        try {
-            const decodedAdmin = verifyAdminToken(token);
-            const admin = await findAdmin(decodedAdmin.id);
-            if (admin && admin.status !== "banned") {
-                req.admin = admin;
-                return next();
+        const fs = require('fs');
+        fs.appendFileSync('debug.log', `--- Auth Debug ---\nAdmin Token present: ${!!adminToken}, User Token present: ${!!userToken}\n`);
+
+        let authenticated = false;
+
+        if (adminToken) {
+            try {
+                const decodedAdmin = jwtVerifyAdminToken(adminToken);
+                fs.appendFileSync('debug.log', `Admin Token Decoded: ${JSON.stringify(decodedAdmin)}\n`);
+                const admin = await findAdmin(decodedAdmin.id);
+                if (admin && admin.status !== "banned") {
+                    req.admin = admin;
+                    authenticated = true;
+                    fs.appendFileSync('debug.log', `Auth Success: Admin ${admin._id}\n`);
+                } else {
+                    fs.appendFileSync('debug.log', `Admin not found or banned: ${decodedAdmin.id}\n`);
+                }
+            } catch (adminErr) {
+                fs.appendFileSync('debug.log', `Admin Verify Failed: ${adminErr.message}\n`);
             }
-        } catch (adminErr) {
         }
 
-        try {
-            const decodedUser = verifyUserToken(token);
-            const user = await findUser(decodedUser.id);
-            if (user && user.status !== "banned") {
-                req.user = user;
-                return next();
+        if (userToken) {
+            try {
+                const decodedUser = verifyUserToken(userToken);
+                fs.appendFileSync('debug.log', `User Token Decoded: ${JSON.stringify(decodedUser)}\n`);
+                const user = await findUser(decodedUser.id);
+                if (user && user.status !== "banned") {
+                    req.user = user;
+                    authenticated = true;
+                    fs.appendFileSync('debug.log', `Auth Success: User ${user._id}\n`);
+                } else {
+                    fs.appendFileSync('debug.log', `User not found or banned: ${decodedUser.id}\n`);
+                }
+            } catch (userErr) {
+                fs.appendFileSync('debug.log', `User Verify Failed: ${userErr.message}\n`);
             }
-        } catch (userErr) {
-            console.log(userErr);
         }
+
+        if (authenticated) {
+            return next();
+        }
+
+        if (adminToken) res.clearCookie('admin_token');
+        if (userToken) res.clearCookie('user_token');
         res.clearCookie('token');
         return sendError(res, "Invalid or expired token", 401);
     } catch (error) {
+        const fs = require('fs');
+        fs.appendFileSync('debug.log', `Combined Auth Error: ${error.message}\n`);
         logger.error("Combined auth error", { error: error.message });
         return sendError(res, "Authentication failed", 401);
     }
 };
 
+const verifyAdminToken = authenticateAdmin;
+
+// Optional: attaches req.admin or req.user if token present, never blocks the request
+const optionalAuth = async (req, res, next) => {
+    try {
+        const adminToken = extractToken(req, 'admin');
+        const userToken = extractToken(req, 'user');
+
+        if (adminToken) {
+            try {
+                const decodedAdmin = jwtVerifyAdminToken(adminToken);
+                const admin = await findAdmin(decodedAdmin.id);
+                if (admin && admin.status !== 'banned') {
+                    req.admin = admin;
+                }
+            } catch (_) { /* invalid admin token – ignore */ }
+        }
+
+        if (!req.admin && userToken) {
+            try {
+                const decodedUser = verifyUserToken(userToken);
+                const user = await findUser(decodedUser.id);
+                if (user && user.status !== 'banned') {
+                    req.user = user;
+                }
+            } catch (_) { /* invalid user token – ignore */ }
+        }
+    } catch (_) { /* silently fail */ }
+    return next();
+};
+
 module.exports = {
     authenticateUser,
     authenticateAdmin,
+    verifyAdminToken,
     requireAdmin,
-    authenticateUserOrAdmin
+    authenticateUserOrAdmin,
+    optionalAuth
 };
